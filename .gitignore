@@ -1,6 +1,7 @@
 .env
 .env.local
 .env.vercel
+.newenv
 node_modules/
 .next/
 out/
