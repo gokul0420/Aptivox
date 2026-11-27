@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "components": {
+    "prompt_quality": { "label": "Prompt Quality", "max": 40 },
+    "prompt_improvement": { "label": "Prompt Improvement", "max": 10 },
+    "tests": { "label": "Test Cases", "max": 30 },
+    "debug": { "label": "Debug Test Cases", "max": 20 }
+  },
+  "prompt_quality_criteria": [
+    { "key": "clarity", "label": "Clarity of instructions", "weight": 6, "description": "The request states plainly what to build and what to return, without ambiguity." },
+    { "key": "understanding", "label": "Correct problem understanding", "weight": 5, "description": "The prompt reflects the actual problem, not a different or simplified one." },
+    { "key": "specificity", "label": "Specificity of requirements", "weight": 5, "description": "Names the function, signature, return format and behavior precisely." },
+    { "key": "constraints", "label": "Constraints mentioned", "weight": 5, "description": "Mentions input sizes, value ranges, guarantees or limits that shape the solution." },
+    { "key": "io", "label": "Input and output expectations", "weight": 5, "description": "Describes input types and the exact expected output, ideally with an example." },
+    { "key": "edge_cases", "label": "Edge cases considered", "weight": 5, "description": "Asks for handling of empty, single, duplicate, negative, boundary or tie cases." },
+    { "key": "technical_accuracy", "label": "Technical accuracy", "weight": 5, "description": "Technical terms, complexity claims and API references are correct." },
+    { "key": "algorithm", "label": "Algorithm or optimization requirements", "weight": 4, "description": "States the target approach or complexity, for example O(n) with a hash map." }
+  ],
+  "heuristics": {
+    "min_words": 12,
+    "short_prompt_deduction": 2,
+    "repetition_deduction_max": 3,
+    "specific_missing_deduction": 0.5,
+    "specifics_deduction_max": 2,
+    "max_total_deduction": 6
+  },
+  "improvement": {
+    "exact_repeat": 2,
+    "semantic_duplicate": 1.5,
+    "no_new_information": 1,
+    "new_information_ratio": 0.15,
+    "ignored_failure": 1,
+    "spam": 0.5,
+    "redundant_tokens": 0.5,
+    "pass_rate_gain_bonus": 0.5,
+    "new_constraint_bonus": 0.5,
+    "feedback_bonus": 0.5,
+    "single_prompt_score": 9
+  },
+  "bands": {
+    "prompt_quality": [[0.9, "Excellent: precise and detailed"], [0.65, "Good with minor gaps"], [0.4, "Average: missing important details"], [0, "Vague or incomplete"]],
+    "prompt_improvement": [[0.9, "Excellent improvement"], [0.6, "Good with some repetition"], [0.3, "Limited improvement"], [0, "Repeated or ineffective"]],
+    "tests": [[0.9, "Nearly all tests passed"], [0.6667, "Most tests passed"], [0.3333, "Partial success"], [0, "Significant failures"]],
+    "debug": [[0.9, "Quick and correct fix"], [0.6, "Correct with moderate effort"], [0.3, "Partial fix"], [0, "Unable to fix"]]
+  }
+}

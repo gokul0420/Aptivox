@@ -1,0 +1,15 @@
+{% extends "_base.html" %}
+{% block title %}New assessment: {{ title }}{% endblock %}
+{% block body %}
+<h1 style="margin:0 0 12px;font-size:20px;line-height:28px;font-weight:500;color:#EDEEF0;">You have a new assessment</h1>
+<p style="margin:0 0 16px;color:#A6A9B1;">Hi {{ first_name }}. {{ title }} has been assigned to you.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-collapse:collapse;">
+  <tr><td style="padding:4px 16px 4px 0;color:#A6A9B1;">Duration</td><td style="padding:4px 0;color:#EDEEF0;">{{ minutes }} minutes</td></tr>
+  <tr><td style="padding:4px 16px 4px 0;color:#A6A9B1;">AI token budget</td><td style="padding:4px 0;color:#EDEEF0;">{{ budget }}</td></tr>
+  <tr><td style="padding:4px 16px 4px 0;color:#A6A9B1;">Due</td><td style="padding:4px 0;color:#EDEEF0;">{{ due or "No due date" }}</td></tr>
+</table>
+<p style="margin:0 0 16px;color:#A6A9B1;">The test uses your camera and microphone for proctoring. Use a quiet room with good light and close other applications before you start.</p>
+<p style="margin:0;">
+  <a href="{{ link }}" style="display:inline-block;background:#B5E27A;color:#0B0C0F;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:6px;">Open your dashboard</a>
+</p>
+{% endblock %}

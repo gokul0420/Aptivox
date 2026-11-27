@@ -1,0 +1,12 @@
+{% extends "_base.html" %}
+{% block title %}Confirm your email{% endblock %}
+{% block body %}
+<h1 style="margin:0 0 12px;font-size:20px;line-height:28px;font-weight:500;color:#EDEEF0;">Confirm your email</h1>
+<p style="margin:0 0 16px;color:#A6A9B1;">Hi {{ first_name }}.
+  {% if reviewer %}An administrator created a reviewer account for you.{% else %}Thanks for registering.{% endif %}
+  Confirm your email to activate the account, then sign in with a one-time code.</p>
+<p style="margin:0 0 24px;">
+  <a href="{{ link }}" style="display:inline-block;background:#B5E27A;color:#0B0C0F;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:6px;">Confirm email</a>
+</p>
+<p style="margin:0;color:#A6A9B1;font-size:12px;word-break:break-all;">If the button does not work, open this link: {{ link }}</p>
+{% endblock %}
