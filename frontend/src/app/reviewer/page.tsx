@@ -11,8 +11,10 @@ async function StreamedDashboard() {
 /** The shell renders at once; the candidate list streams in from the server as soon as FastAPI answers. */
 export default function ReviewerPage() {
   return (
-    <Suspense fallback={<ReviewerDashboard streaming />}>
-      <StreamedDashboard />
+    <Suspense>
+      <Suspense fallback={<ReviewerDashboard streaming />}>
+        <StreamedDashboard />
+      </Suspense>
     </Suspense>
   );
 }
