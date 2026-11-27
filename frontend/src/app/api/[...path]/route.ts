@@ -3,7 +3,17 @@ import type { NextRequest } from "next/server";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const FORWARD_REQUEST = ["authorization", "content-type", "idempotency-key", "accept", "last-event-id", "user-agent"];
+const FORWARD_REQUEST = [
+  "authorization",
+  "content-type",
+  "idempotency-key",
+  "accept",
+  "last-event-id",
+  "user-agent",
+  "origin",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+];
 const DROP_RESPONSE = ["connection", "keep-alive", "transfer-encoding", "content-encoding", "content-length"];
 
 /** Same-origin proxy to FastAPI. Streams bodies both ways so SSE and file downloads pass through. */

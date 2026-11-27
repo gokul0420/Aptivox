@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,20 +62,26 @@ def _cooldown_left(profile: Profile) -> int:
     return max(0, int(settings.otp_resend_cooldown_seconds - elapsed))
 
 
-def confirm_link(hashed_token: str, verification_type: str = "invite") -> str:
-    return f"{settings.app_url}/auth/confirm?token_hash={hashed_token}&type={verification_type}"
+def confirm_link(hashed_token: str, verification_type: str = "invite", app_url: str | None = None) -> str:
+    base = (app_url or settings.app_url).rstrip("/")
+    return f"{base}/auth/confirm?token_hash={hashed_token}&type={verification_type}"
 
 
-async def send_verification_for(db: AsyncSession, profile: Profile, invited_by_admin: bool = False) -> None:
-    link = await sb.invite_link(profile.email, {"first_name": profile.first_name, "last_name": profile.last_name})
-    await mailer.send_verification(profile.email, profile.first_name, confirm_link(link.hashed_token, link.verification_type), invited_by_admin)
+async def send_verification_for(
+    db: AsyncSession, profile: Profile, invited_by_admin: bool = False, app_url: str | None = None
+) -> None:
+    link = await sb.invite_link(profile.email, {"first_name": profile.first_name, "last_name": profile.last_name}, redirect_base=app_url)
+    await mailer.send_verification(
+        profile.email, profile.first_name, confirm_link(link.hashed_token, link.verification_type, app_url), invited_by_admin, app_url=app_url
+    )
     profile.last_email_sent_at = _now()
     await db.commit()
 
 
 @router.post("/register", status_code=201)
-async def register(body: RegisterIn, db: AsyncSession = Depends(get_db)) -> dict:
+async def register(request: Request, body: RegisterIn, db: AsyncSession = Depends(get_db)) -> dict:
     email = body.email.lower()
+    base_url = settings.request_app_url(request)
     existing = await _profile_by_email(db, email)
     if existing:
         if await sb.is_email_confirmed(existing.id):
@@ -83,10 +89,10 @@ async def register(body: RegisterIn, db: AsyncSession = Depends(get_db)) -> dict
         left = _cooldown_left(existing)
         if left:
             raise AppError(429, "cooldown", f"A verification email was just sent. Try again in {left} seconds.", retry_after=left)
-        await send_verification_for(db, existing)
+        await send_verification_for(db, existing, app_url=base_url)
         return {"status": "verification_sent", "email": email}
 
-    link = await sb.invite_link(email, {"first_name": body.first_name, "last_name": body.last_name})
+    link = await sb.invite_link(email, {"first_name": body.first_name, "last_name": body.last_name}, redirect_base=base_url)
     profile = Profile(
         id=link.user_id,
         role="candidate",
@@ -100,19 +106,19 @@ async def register(body: RegisterIn, db: AsyncSession = Depends(get_db)) -> dict
     db.add(profile)
     await db.commit()
     await sb.set_app_metadata(link.user_id, {"role": "candidate", "onboarded": False})
-    await mailer.send_verification(email, body.first_name, confirm_link(link.hashed_token, link.verification_type))
+    await mailer.send_verification(email, body.first_name, confirm_link(link.hashed_token, link.verification_type, base_url), app_url=base_url)
     return {"status": "verification_sent", "email": email}
 
 
 @router.post("/verification/resend")
-async def resend_verification(body: EmailIn, db: AsyncSession = Depends(get_db)) -> dict:
+async def resend_verification(request: Request, body: EmailIn, db: AsyncSession = Depends(get_db)) -> dict:
     profile = await _profile_by_email(db, body.email)
     # Same response whether or not the account exists, so the endpoint cannot be used to probe emails.
     if profile and profile.active and not await sb.is_email_confirmed(profile.id):
         left = _cooldown_left(profile)
         if left:
             raise AppError(429, "cooldown", f"Wait {left} seconds before requesting another email.", retry_after=left)
-        await send_verification_for(db, profile, invited_by_admin=profile.role == "reviewer")
+        await send_verification_for(db, profile, invited_by_admin=profile.role == "reviewer", app_url=settings.request_app_url(request))
     return {"status": "verification_sent"}
 
 

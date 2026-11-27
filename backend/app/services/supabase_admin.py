@@ -41,9 +41,10 @@ class InviteLink:
     verification_type: str
 
 
-async def invite_link(email: str, data: dict) -> InviteLink:
+async def invite_link(email: str, data: dict, redirect_base: str | None = None) -> InviteLink:
     """Creates the user if needed (unconfirmed) and returns a hashed token for our own confirmation link."""
-    params = {"type": "invite", "email": email, "options": {"data": data, "redirect_to": f"{settings.app_url}/auth/confirm"}}
+    base = (redirect_base or settings.app_url).rstrip("/")
+    params = {"type": "invite", "email": email, "options": {"data": data, "redirect_to": f"{base}/auth/confirm"}}
     try:
         res = await _run(client().auth.admin.generate_link, params)
     except Exception as exc:  # noqa: BLE001

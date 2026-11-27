@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+if TYPE_CHECKING:
+    from fastapi import Request
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -161,6 +165,28 @@ class Settings(BaseSettings):
         if v in ("", None):
             return None
         return v
+
+    @model_validator(mode="after")
+    def _resolve_vercel_urls(self) -> Settings:
+        if os.getenv("VERCEL") and self.app_url.rstrip("/") == "http://localhost:3000":
+            host = os.getenv("VERCEL_PROJECT_PRODUCTION_URL") or os.getenv("VERCEL_BRANCH_URL") or os.getenv("VERCEL_URL")
+            if host:
+                self.app_url = f"https://{host.strip().rstrip('/')}"
+                if self.cors_origins.strip() == "http://localhost:3000":
+                    self.cors_origins = self.app_url
+        return self
+
+    def request_app_url(self, request: Request | None = None) -> str:
+        """Resolves the public frontend origin from the incoming request when available."""
+        if request is not None:
+            origin = (request.headers.get("origin") or "").strip().rstrip("/")
+            if origin.startswith(("http://", "https://")):
+                return origin
+            host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+            if host:
+                proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+                return f"{proto}://{host}"
+        return self.app_url.rstrip("/")
 
     # Derived values -----------------------------------------------------
     @property

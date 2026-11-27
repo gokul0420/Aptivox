@@ -16,8 +16,8 @@ _env = Environment(
 )
 
 
-def render(template: str, **ctx) -> str:
-    return _env.get_template(template).render(app_url=settings.app_url, **ctx)
+def render(template: str, *, app_url: str | None = None, **ctx) -> str:
+    return _env.get_template(template).render(app_url=(app_url or settings.app_url).rstrip("/"), **ctx)
 
 
 def smtp_configured() -> bool:
@@ -58,20 +58,26 @@ async def send_otp(to: str, code: str) -> None:
     await send_email(to, f"Your sign-in code: {code}", html, text)
 
 
-async def send_verification(to: str, first_name: str, link: str, invited_by_admin: bool = False) -> None:
+async def send_verification(
+    to: str, first_name: str, link: str, invited_by_admin: bool = False, *, app_url: str | None = None
+) -> None:
     if settings.dev_otp_bypass:
         log.warning("DEV_OTP_BYPASS: verification link for %s is %s", to, link)
         return
-    html = render("verify.html", first_name=first_name, link=link, reviewer=invited_by_admin)
+    base = (app_url or settings.app_url).rstrip("/")
+    html = render("verify.html", app_url=base, first_name=first_name, link=link, reviewer=invited_by_admin)
     intro = "An administrator created a reviewer account for you." if invited_by_admin else "Thanks for registering."
-    text = f"Hi {first_name},\n\n{intro} Confirm your email to activate it:\n{link}\n\nThen sign in at {settings.app_url}/login with a one-time code."
+    text = f"Hi {first_name},\n\n{intro} Confirm your email to activate it:\n{link}\n\nThen sign in at {base}/login with a one-time code."
     await send_email(to, "Confirm your email", html, text)
 
 
-async def send_assignment(to: str, first_name: str, title: str, minutes: int, budget: int, due: str | None) -> bool:
-    link = f"{settings.app_url}/candidate"
+async def send_assignment(
+    to: str, first_name: str, title: str, minutes: int, budget: int, due: str | None, *, app_url: str | None = None
+) -> bool:
+    base = (app_url or settings.app_url).rstrip("/")
+    link = f"{base}/candidate"
     budget_text = f"{budget:,} tokens"
-    html = render("assigned.html", first_name=first_name, title=title, minutes=minutes, budget=budget_text, due=due, link=link)
+    html = render("assigned.html", app_url=base, first_name=first_name, title=title, minutes=minutes, budget=budget_text, due=due, link=link)
     text = (
         f"Hi {first_name},\n\n{title} has been assigned to you.\n"
         f"Duration: {minutes} minutes\nAI token budget: {budget_text}\nDue: {due or 'No due date'}\n\n"

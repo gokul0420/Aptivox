@@ -7,7 +7,7 @@ import re
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -120,11 +120,14 @@ async def list_reviewers(_: Profile = Depends(require_admin), db: AsyncSession =
 
 
 @router.post("/reviewers", status_code=201)
-async def create_reviewer(body: ReviewerIn, admin: Profile = Depends(require_admin), db: AsyncSession = Depends(get_db)) -> dict:
+async def create_reviewer(
+    request: Request, body: ReviewerIn, admin: Profile = Depends(require_admin), db: AsyncSession = Depends(get_db)
+) -> dict:
     email = body.email.lower()
+    base_url = settings.request_app_url(request)
     if await db.scalar(select(Profile.id).where(func.lower(Profile.email) == email)) is not None:
         raise AppError(409, "email_in_use", "An account already uses this email.")
-    link = await sb.invite_link(email, {"first_name": body.first_name, "last_name": body.last_name})
+    link = await sb.invite_link(email, {"first_name": body.first_name, "last_name": body.last_name}, redirect_base=base_url)
     p = Profile(
         id=link.user_id,
         role="reviewer",
@@ -141,7 +144,9 @@ async def create_reviewer(body: ReviewerIn, admin: Profile = Depends(require_adm
     await sb.set_app_metadata(p.id, {"role": "reviewer", "onboarded": True})
     sent = True
     try:
-        await mailer.send_verification(email, body.first_name, confirm_link(link.hashed_token, link.verification_type), invited_by_admin=True)
+        await mailer.send_verification(
+            email, body.first_name, confirm_link(link.hashed_token, link.verification_type, base_url), invited_by_admin=True, app_url=base_url
+        )
     except Exception:  # noqa: BLE001
         log.exception("reviewer invite email failed for %s", email)
         sent = False
@@ -168,7 +173,9 @@ async def update_reviewer(reviewer_id: uuid.UUID, body: ReviewerPatch, _: Profil
 
 
 @router.post("/reviewers/{reviewer_id}/resend")
-async def resend_invite(reviewer_id: uuid.UUID, _: Profile = Depends(require_admin), db: AsyncSession = Depends(get_db)) -> dict:
+async def resend_invite(
+    request: Request, reviewer_id: uuid.UUID, _: Profile = Depends(require_admin), db: AsyncSession = Depends(get_db)
+) -> dict:
     p = await _reviewer(db, reviewer_id)
     if not p.active:
         raise AppError(409, "inactive", "Activate the reviewer before resending the invitation.")
@@ -177,7 +184,7 @@ async def resend_invite(reviewer_id: uuid.UUID, _: Profile = Depends(require_adm
     left = _cooldown_left(p)
     if left:
         raise AppError(429, "cooldown", f"Wait {left} seconds before sending another invitation.", retry_after=left)
-    await send_verification_for(db, p, invited_by_admin=True)
+    await send_verification_for(db, p, invited_by_admin=True, app_url=settings.request_app_url(request))
     return {"status": "sent"}
 
 
@@ -588,7 +595,9 @@ async def list_assignments(challenge_id: uuid.UUID | None = None, _: Profile = D
 
 
 @router.post("/assignments", status_code=201)
-async def create_assignments(body: AssignIn, admin: Profile = Depends(require_admin), db: AsyncSession = Depends(get_db)) -> dict:
+async def create_assignments(
+    request: Request, body: AssignIn, admin: Profile = Depends(require_admin), db: AsyncSession = Depends(get_db)
+) -> dict:
     ch = await db.get(Challenge, body.challenge_id)
     if ch is None:
         raise AppError(404, "not_found", "This challenge was not found.")
@@ -620,11 +629,12 @@ async def create_assignments(body: AssignIn, admin: Profile = Depends(require_ad
 
     emailed = 0
     if body.notify:
+        base_url = settings.request_app_url(request)
         due_text = due.strftime("%d %b %Y, %H:%M UTC") if due else None
         for a in created:
             p = people[a.candidate_id]
             try:
-                if await mailer.send_assignment(p.email, p.first_name or "there", ch.title, ch.time_limit_minutes, ch.token_budget, due_text):
+                if await mailer.send_assignment(p.email, p.first_name or "there", ch.title, ch.time_limit_minutes, ch.token_budget, due_text, app_url=base_url):
                     emailed += 1
             except Exception:  # noqa: BLE001
                 log.exception("assignment email failed for %s", p.email)

@@ -9,7 +9,8 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   const tokenHash = req.nextUrl.searchParams.get("token_hash");
   const type = (req.nextUrl.searchParams.get("type") ?? "invite") as EmailOtpType;
-  const origin = process.env.APP_URL ?? req.nextUrl.origin;
+  const configured = process.env.APP_URL;
+  const origin = configured && !(process.env.VERCEL && configured.includes("localhost")) ? configured : req.nextUrl.origin;
   if (!tokenHash) return NextResponse.redirect(new URL("/login?verify_error=missing", origin));
 
   const supabase = await supabaseServer();
