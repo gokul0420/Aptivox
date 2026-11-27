@@ -50,23 +50,42 @@ class ScoringDeferred(Exception):
     """The sandbox stayed unavailable. The session stays in scoring and the sweeper retries later."""
 
 
-def schedule(session_id: uuid.UUID) -> bool:
+def _claim(session_id: uuid.UUID) -> bool:
     if session_id in _running:
         return False
     _running.add(session_id)
     _last_start[session_id] = time.monotonic()
+    return True
+
+
+def schedule(session_id: uuid.UUID) -> bool:
+    if not _claim(session_id):
+        return False
     task = asyncio.create_task(_guarded(session_id))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
     return True
 
 
-def schedule_if_idle(session_id: uuid.UUID) -> bool:
-    """Restarts scoring at most once per sweeper interval, so polling a deferred report never floods the sandbox."""
+def can_schedule_if_idle(session_id: uuid.UUID) -> bool:
     last = _last_start.get(session_id)
     if last is not None and time.monotonic() - last < settings.sweeper_interval_seconds:
         return False
+    return session_id not in _running
+
+
+def schedule_if_idle(session_id: uuid.UUID) -> bool:
+    """Restarts scoring at most once per sweeper interval, so polling a deferred report never floods the sandbox."""
+    if not can_schedule_if_idle(session_id):
+        return False
     return schedule(session_id)
+
+
+async def run_in_background(session_id: uuid.UUID) -> None:
+    """Entry point for FastAPI BackgroundTasks in serverless environments."""
+    if not _claim(session_id):
+        return
+    await _guarded(session_id)
 
 
 def is_running(session_id: uuid.UUID) -> bool:

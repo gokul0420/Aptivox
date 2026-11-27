@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -27,7 +28,8 @@ from app.services import sweeper
 async def lifespan(_: FastAPI):
     setup_logging()
     stop = asyncio.Event()
-    task = asyncio.create_task(sweeper.run_forever(stop)) if settings.sweeper_interval_seconds > 0 else None
+    run_sweeper = settings.sweeper_interval_seconds > 0 and not os.getenv("VERCEL")
+    task = asyncio.create_task(sweeper.run_forever(stop)) if run_sweeper else None
     try:
         yield
     finally:
